@@ -1,6 +1,6 @@
 %% PRÁCTICA MECÁNICA DE VUELO
 %Berta Fermosel García - 50252055E
-
+clear; clc;
 %% Hito 1: Definición del estenario y datos del avión
 
 % Datos del avión y de la atmósfera
@@ -13,11 +13,12 @@ g = 9.81;       % [m/s^2] Aceleración de la gravedad
 n_max = 7.5;    % Límite estructural positivo (factor de carga máximo)
 n_min = -3.9;   % Límite estructural negativo (factor de carga mínimo)
 CLmax = 1.4;    % Coeficiente de sustentación máximo
-CLmin = -1.0;   % Coeficiente de sustentación mínimo
+CLmin = -0.8;   % Coeficiente de sustentación mínimo
 
-% Datos para el análisis de la resistencia (apartado 6, calcular empuje)
+% Datos para el análisis de la resistencia 
 CD0 = 0.03;     % Coeficiente de resistencia parásita
 k = 0.06;       % Factor de resistencia inducida
+T_disp = 15800; % [N] Empuje máximo del motor
 %% Hito 2: Cinemática y geometría de la maniobra
 
 V = 140;        % [m/s] Velocidad de maniobra
@@ -96,10 +97,13 @@ end
 %% Hito 6: Empuje requerido y potencia de exceso 
 CD = CD0 + k * CL.^2;
 D = q * S .* CD;
-T_req = D + W .* sin(phi);
+sin_gamma = abs(sin(phi)); 
+T_req = D + W .* sin_gamma;
 T_req_max = max(T_req);
+Ps = V * (T_disp - T_req) / W; % Potencia de exceso específica
 
-%% IMPRESIÓN DE RESULTADOS EN CONSOLA 
+%% IMPRESIÓN DE RESULTADOS
+
 fprintf('\n--- RESULTADOS CLAVE PARA EL INFORME (V=%d m/s, R=%d m) ---\n', V, R);
 fprintf('CL max requerido = %.3f\n', max(CL));
 fprintf('CL min requerido = %.3f\n', min(CL));
@@ -121,30 +125,58 @@ xlabel('Posición X [m]')
 ylabel('Posición Z [m]')
 axis equal
 grid on
+hold on
+plot(x(1), z(1), 'ro', 'MarkerFaceColor', 'r', 'MarkerSize', 8);
+plot(x(500), z(500), 'bs', 'MarkerFaceColor', 'b', 'MarkerSize', 8);
+plot(x(end), z(end), 'g^', 'MarkerFaceColor', 'g', 'MarkerSize', 8);
+text(x(1)+20, z(1)-40, 'A', 'Color', 'r', 'FontWeight', 'bold');
+text(x(500)+20, z(500)+40, 'B', 'Color', 'b', 'FontWeight', 'bold');
+text(x(end)+20, z(end)+40, 'C', 'Color', [0 0.6 0], 'FontWeight', 'bold');
 
 % Evolución temporal de CL 
 figure('Name', 'Coeficiente de Sustentacion')
 plot(phi, CL, 'LineWidth', 1.5, 'Color', 'b') 
-yline(CLmax, '--r', 'CL max (pérdida)')
+hold on
+yline(CLmax, '--r', 'CL max', 'LineWidth', 1.5, 'DisplayName', 'Límite Pérdida +');
+yline(CLmin, '--r', 'CL min', 'LineWidth', 1.5, 'DisplayName', 'Límite Pérdida -');
+xline(pi, '--k', 'Punto B', 'HandleVisibility','off');
 grid on
 xlabel('\phi [rad]')
 ylabel('C_L')
 title('Evolución del Coeficiente de Sustentación')
+legend('Location','best')
 
 % Evolución del Factor de Carga (n)
 figure('Name', 'Factor de Carga')
-plot(phi, n, 'LineWidth', 1.5, 'Color', 'k')
+plot(phi, n, 'LineWidth', 1.5, 'Color', 'b', 'DisplayName', 'n requerido')
+hold on;
+yline(n_max, '--r', 'LineWidth', 1.5, 'DisplayName', 'Límite Estructural +')
+yline(n_min, '--r', 'LineWidth', 1.5, 'DisplayName', 'Límite Estructural -')
+xline(pi, '--k', 'Punto B', 'HandleVisibility','off');
+% Añadimos la sombra si excede el límite
+if any(n < n_min)
+    m = n < n_min;
+    fill([phi(m), fliplr(phi(m))], [n(m), n_min*ones(1,sum(m))], 'm', 'FaceAlpha', 0.25, 'EdgeColor', 'none', 'DisplayName', 'Exceso Límite');
+end
 grid on
 xlabel('\phi [rad]')
 ylabel('n [g]')
 title('Evolución del Factor de Carga (n)')
-yline(n_max, '--r', 'Límite Estructural Positivo')
-yline(n_min, '--r', 'Límite Estructural Negativo')
+legend('Location','best')
 
 % Empuje Requerido
 figure('Name', 'Empuje Requerido')
-plot(phi, T_req, 'LineWidth', 1.5, 'Color', 'm')
+plot(phi, T_req, 'LineWidth', 1.5, 'Color', 'k', 'DisplayName', 'Empuje Requerido')
+hold on;
+yline(T_disp, '--r', 'LineWidth', 1.5, 'DisplayName', 'Empuje Máx Disponible (TFE731)')
+xline(pi, '--k', 'Punto B', 'HandleVisibility','off');
+% Añadimos la sombra de déficit de empuje
+if any(T_req > T_disp)
+    m = T_req > T_disp;
+    fill([phi(m), fliplr(phi(m))], [T_req(m), T_disp*ones(1,sum(m))], 'r', 'FaceAlpha', 0.25, 'EdgeColor', 'none', 'DisplayName', 'Déficit de Empuje');
+end
 grid on
 xlabel('\phi [rad]')
 ylabel('Empuje [N]');
 title('Empuje Requerido a lo largo de la maniobra')
+legend('Location','best')
